@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Sommeil — Suivi annuel</title>
+<style>
+  :root{
+    --bg:#050505;
+    --panel:#0d0d0d;
+    --text:#e6e6e6;
+    --muted:#6b6b6b;
+    --dot:9px;
+    --gap-row:6px;
+    --gap-col:6px;
+    --header-h:30px;
+
+    --c-green:#34d399;
+    --c-yellow:#fbbf24;
+    --c-orange:#fb923c;
+    --c-red:#f87171;
+    --c-empty:#262626;
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+
+  html,body{
+    margin:0;
+    padding:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    min-height:100%;
+  }
+
+  .page{
+    max-width:1400px;
+    margin:0 auto;
+    padding:28px 16px 60px;
+  }
+
+  header.top{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:22px;
+    padding:0 2px;
+  }
+
+  header.top h1{
+    font-size:15px;
+    font-weight:600;
+    letter-spacing:.04em;
+    color:var(--text);
+    margin:0;
+  }
+
+  header.top .year{
+    font-size:13px;
+    color:var(--muted);
+    letter-spacing:.05em;
+  }
+
+  .calendar-scroll{
+    display:flex;
+    overflow-x:auto;
+    padding-bottom:10px;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;
+    scrollbar-color:#222 transparent;
+  }
+  .calendar-scroll::-webkit-scrollbar{ height:6px; }
+  .calendar-scroll::-webkit-scrollbar-thumb{ background:#222; border-radius:3px; }
+
+  .day-labels{
+    position:sticky;
+    left:0;
+    z-index:2;
+    background:var(--bg);
+    display:flex;
+    flex-direction:column;
+    flex-shrink:0;
+    padding-right:10px;
+    margin-right:6px;
+  }
+
+  .day-labels .spacer{ height:var(--header-h); }
+
+  .day-labels .rows{
+    display:grid;
+    grid-template-rows:repeat(7, var(--dot));
+    row-gap:var(--gap-row);
+    height:calc(7 * var(--dot) + 6 * var(--gap-row));
+  }
+
+  .day-labels .rows span{
+    font-size:8.5px;
+    letter-spacing:.06em;
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    line-height:1;
+    white-space:nowrap;
+  }
+
+  .months{
+    display:flex;
+    gap:10px;
+  }
+
+  .month{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    flex-shrink:0;
+  }
+
+  .month-name{
+    height:16px;
+    font-size:9.5px;
+    font-weight:600;
+    letter-spacing:.09em;
+    color:#9a9a9a;
+    text-align:center;
+    white-space:nowrap;
+  }
+
+  .month-line{
+    height:1px;
+    background:#2a2a2a;
+    margin:6px 0 7px;
+  }
+
+  .month-grid{
+    display:grid;
+    grid-template-rows:repeat(7, var(--dot));
+    grid-auto-flow:column;
+    row-gap:var(--gap-row);
+    column-gap:var(--gap-col);
+  }
+
+  .dot{
+    position:relative;
+    width:var(--dot);
+    height:var(--dot);
+    border-radius:50%;
+    cursor:pointer;
+    background:var(--c-empty);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .dot:hover{ transform:scale(1.35); }
+
+  .dot.highlight::after{
+    content:'';
+    position:absolute;
+    inset:-4px;
+    border-radius:50%;
+    border:1.5px solid #ffffff;
+    box-shadow:0 0 7px rgba(255,255,255,.85);
+    animation:pulseRing 1.6s ease-in-out infinite;
+    pointer-events:none;
+  }
+  @keyframes pulseRing{
+    0%,100%{ opacity:.5; transform:scale(1); }
+    50%{ opacity:1; transform:scale(1.18); }
+  }
+
+  .dot.empty{
+    background:var(--c-empty);
+    box-shadow:none;
+  }
+  .dot.green{
+    background:var(--c-green);
+    box-shadow:0 0 6px rgba(52,211,153,.65);
+  }
+  .dot.yellow{
+    background:var(--c-yellow);
+    box-shadow:0 0 6px rgba(251,191,36,.65);
+  }
+  .dot.orange{
+    background:var(--c-orange);
+    box-shadow:0 0 6px rgba(251,146,60,.65);
+  }
+  .dot.red{
+    background:var(--c-red);
+    box-shadow:0 0 6px rgba(248,113,113,.65);
+  }
+
+  /* Legend */
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:16px;
+    margin-top:30px;
+    padding:0 2px;
+  }
+  .legend .item{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:11px;
+    color:var(--muted);
+    letter-spacing:.02em;
+  }
+  .legend .swatch{
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    flex-shrink:0;
+  }
+  .legend .swatch.green{ background:var(--c-green); box-shadow:0 0 5px rgba(52,211,153,.6); }
+  .legend .swatch.yellow{ background:var(--c-yellow); box-shadow:0 0 5px rgba(251,191,36,.6); }
+  .legend .swatch.orange{ background:var(--c-orange); box-shadow:0 0 5px rgba(251,146,60,.6); }
+  .legend .swatch.red{ background:var(--c-red); box-shadow:0 0 5px rgba(248,113,113,.6); }
+  .legend .swatch.empty{ background:var(--c-empty); }
+
+  /* Modal */
+  .overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.6);
+    backdrop-filter:blur(3px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:50;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .15s ease;
+  }
+  .overlay.show{
+    opacity:1;
+    pointer-events:auto;
+  }
+
+  .modal{
+    background:var(--panel);
+    border:1px solid #1e1e1e;
+    border-radius:14px;
+    padding:22px 20px;
+    width:260px;
+    max-width:88vw;
+    transform:translateY(6px);
+    transition:transform .15s ease;
+  }
+  .overlay.show .modal{ transform:translateY(0); }
+
+  .modal .date-label{
+    font-size:12px;
+    color:var(--muted);
+    letter-spacing:.03em;
+    margin-bottom:16px;
+    text-align:center;
+  }
+
+  .swatch-row{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:8px;
+    margin-bottom:18px;
+  }
+
+  .swatch-btn{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:7px;
+    background:#141414;
+    border:1px solid #232323;
+    border-radius:10px;
+    padding:10px 2px 8px;
+    cursor:pointer;
+    font-family:inherit;
+    transition:transform .1s ease, border-color .1s ease;
+  }
+  .swatch-btn:active{ transform:scale(.94); }
+  .swatch-btn:hover{ border-color:#3a3a3a; }
+
+  .swatch-btn .circle{
+    width:16px;
+    height:16px;
+    border-radius:50%;
+  }
+  .swatch-btn .label{
+    font-size:9.5px;
+    color:var(--muted);
+    letter-spacing:.02em;
+  }
+
+  .swatch-btn.green .circle{ background:var(--c-green); box-shadow:0 0 7px rgba(52,211,153,.75); }
+  .swatch-btn.yellow .circle{ background:var(--c-yellow); box-shadow:0 0 7px rgba(251,191,36,.75); }
+  .swatch-btn.orange .circle{ background:var(--c-orange); box-shadow:0 0 7px rgba(251,146,60,.75); }
+  .swatch-btn.red .circle{ background:var(--c-red); box-shadow:0 0 7px rgba(248,113,113,.75); }
+
+  .precise-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:14px;
+  }
+
+  .modal input[type="number"]{
+    flex:1;
+    width:100%;
+    background:#141414;
+    border:1px solid #262626;
+    border-radius:8px;
+    color:var(--text);
+    font-size:14px;
+    padding:9px 11px;
+    outline:none;
+  }
+  .modal input[type="number"]:focus{
+    border-color:#3a3a3a;
+  }
+
+  .modal button{
+    border:none;
+    border-radius:8px;
+    font-size:12.5px;
+    letter-spacing:.02em;
+    cursor:pointer;
+    font-family:inherit;
+  }
+
+  .modal .btn-save{
+    background:#e6e6e6;
+    color:#0a0a0a;
+    font-weight:600;
+    padding:0 16px;
+  }
+  .modal .btn-save:hover{ background:#fff; }
+
+  .modal .btn-clear{
+    width:100%;
+    background:transparent;
+    color:var(--muted);
+    border:1px solid #202020;
+    padding:9px 0;
+  }
+  .modal .btn-clear:hover{ color:#a0a0a0; border-color:#333; }
+
+  @media (max-width:640px){
+    .page{ padding:20px 12px 50px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="top">
+    <h1>SOMMEIL</h1>
+    <span class="year" id="yearLabel"></span>
+  </header>
+
+  <div class="calendar-scroll">
+    <div class="day-labels">
+      <div class="spacer"></div>
+      <div class="rows">
+        <span>LUN</span>
+        <span>MAR</span>
+        <span>MER</span>
+        <span>JEU</span>
+        <span>VEN</span>
+        <span>SAM</span>
+        <span>DIM</span>
+      </div>
+    </div>
+    <div class="months" id="months"></div>
+  </div>
+
+  <div class="legend">
+    <div class="item"><span class="swatch green"></span>8h+</div>
+    <div class="item"><span class="swatch yellow"></span>7–8h</div>
+    <div class="item"><span class="swatch orange"></span>6–7h</div>
+    <div class="item"><span class="swatch red"></span>&lt;6h</div>
+    <div class="item"><span class="swatch empty"></span>Non renseigné</div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="date-label" id="modalDate"></div>
+
+    <div class="swatch-row">
+      <button class="swatch-btn green" data-hours="8.5">
+        <span class="circle"></span><span class="label">8h+</span>
+      </button>
+      <button class="swatch-btn yellow" data-hours="7.5">
+        <span class="circle"></span><span class="label">7–8h</span>
+      </button>
+      <button class="swatch-btn orange" data-hours="6.5">
+        <span class="circle"></span><span class="label">6–7h</span>
+      </button>
+      <button class="swatch-btn red" data-hours="5">
+        <span class="circle"></span><span class="label">&lt;6h</span>
+      </button>
+    </div>
+
+    <div class="precise-row">
+      <input type="number" id="hoursInput" step="0.1" min="0" max="24" inputmode="decimal" placeholder="Heure précise, ex : 7.5">
+      <button class="btn-save" id="btnSave">OK</button>
+    </div>
+
+    <button class="btn-clear" id="btnClear">Effacer cette journée</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'sleep-tracker-data';
+  const MONTH_NAMES = ['JANVIER','FÉVRIER','MARS','AVRIL','MAI','JUIN','JUILLET','AOÛT','SEPTEMBRE','OCTOBRE','NOVEMBRE','DÉCEMBRE'];
+  const year = new Date().getFullYear();
+
+  document.getElementById('yearLabel').textContent = year;
+
+  // --- data handling ---
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    }catch(e){
+      return {};
+    }
+  }
+  function saveData(data){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+  let sleepData = loadData();
+
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+  function dateKey(y,m,d){ return `${y}-${pad(m+1)}-${pad(d)}`; }
+
+  function colorClass(hours){
+    if(hours === undefined || hours === null) return 'empty';
+    if(hours >= 8) return 'green';
+    if(hours >= 7) return 'yellow';
+    if(hours >= 6) return 'orange';
+    return 'red';
+  }
+
+  // Monday=0 ... Sunday=6
+  function mondayIndex(jsDay){ return (jsDay + 6) % 7; }
+
+  function daysInMonth(y,m){ return new Date(y, m+1, 0).getDate(); }
+
+  // --- build calendar ---
+  const monthsContainer = document.getElementById('months');
+
+  function buildMonth(m){
+    const nbDays = daysInMonth(year, m);
+    const firstOffset = mondayIndex(new Date(year, m, 1).getDay());
+    const nbWeeks = Math.ceil((nbDays + firstOffset) / 7);
+
+    const monthEl = document.createElement('div');
+    monthEl.className = 'month';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'month-name';
+    nameEl.textContent = MONTH_NAMES[m];
+    monthEl.appendChild(nameEl);
+
+    const lineEl = document.createElement('div');
+    lineEl.className = 'month-line';
+    monthEl.appendChild(lineEl);
+
+    const gridEl = document.createElement('div');
+    gridEl.className = 'month-grid';
+    gridEl.style.gridTemplateColumns = `repeat(${nbWeeks}, var(--dot))`;
+
+    // width of the grid = nbWeeks dots + (nbWeeks-1) column gaps
+    const gridWidth = `calc(${nbWeeks} * var(--dot) + ${nbWeeks - 1} * var(--gap-col))`;
+    gridEl.style.width = gridWidth;
+    nameEl.style.width = gridWidth;
+    // line slightly wider than the dot grid, but not by much
+    lineEl.style.width = `calc(${gridWidth} + 4px)`;
+
+    for(let d = 1; d <= nbDays; d++){
+      const pos = d - 1 + firstOffset;
+      const row = pos % 7;
+      const col = Math.floor(pos / 7);
+
+      const key = dateKey(year, m, d);
+      const hours = sleepData[key];
+
+      const dot = document.createElement('div');
+      dot.className = 'dot ' + colorClass(hours);
+      dot.style.gridRow = row + 1;
+      dot.style.gridColumn = col + 1;
+      dot.dataset.date = key;
+      dot.title = `${d} ${MONTH_NAMES[m].toLowerCase()}`;
+
+      dot.addEventListener('click', () => openModal(key, m, d));
+
+      gridEl.appendChild(dot);
+    }
+
+    monthEl.appendChild(gridEl);
+    monthsContainer.appendChild(monthEl);
+  }
+
+  for(let m = 0; m < 12; m++){
+    buildMonth(m);
+  }
+
+  // --- highlight de la journée précédente (celle à remplir) ---
+  function highlightYesterday(){
+    document.querySelectorAll('.dot.highlight').forEach(el => el.classList.remove('highlight'));
+    const now = new Date();
+    const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if(y.getFullYear() !== year) return; // hors année affichée
+    const key = dateKey(y.getFullYear(), y.getMonth(), y.getDate());
+    const dot = document.querySelector(`.dot[data-date="${key}"]`);
+    if(dot) dot.classList.add('highlight');
+  }
+  highlightYesterday();
+
+  // --- modal ---
+  const overlay = document.getElementById('overlay');
+  const modalDate = document.getElementById('modalDate');
+  const hoursInput = document.getElementById('hoursInput');
+  const btnSave = document.getElementById('btnSave');
+  const btnClear = document.getElementById('btnClear');
+
+  let currentKey = null;
+  const DAY_NAMES = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+
+  function openModal(key, m, d){
+    currentKey = key;
+    const jsDate = new Date(year, m, d);
+    const dayName = DAY_NAMES[jsDate.getDay()];
+    modalDate.textContent = `${dayName} ${d} ${MONTH_NAMES[m].toLowerCase()} ${year}`;
+    hoursInput.value = (sleepData[key] !== undefined) ? sleepData[key] : '';
+    overlay.classList.add('show');
+    setTimeout(() => hoursInput.focus(), 80);
+  }
+
+  function closeModal(){
+    overlay.classList.remove('show');
+    currentKey = null;
+  }
+
+  function refreshDot(key){
+    const dot = document.querySelector(`.dot[data-date="${key}"]`);
+    if(!dot) return;
+    const hours = sleepData[key];
+    dot.className = 'dot ' + colorClass(hours);
+    highlightYesterday();
+  }
+
+  function setHours(key, val){
+    sleepData[key] = val;
+    saveData(sleepData);
+    refreshDot(key);
+  }
+
+  // boutons de tranche : sélection directe de la couleur
+  document.querySelectorAll('.swatch-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if(!currentKey) return;
+      setHours(currentKey, parseFloat(btn.dataset.hours));
+      closeModal();
+    });
+  });
+
+  btnSave.addEventListener('click', () => {
+    if(!currentKey) return;
+    const val = parseFloat(hoursInput.value.replace(',', '.'));
+    if(!isNaN(val) && val >= 0 && val <= 24){
+      setHours(currentKey, val);
+    }
+    closeModal();
+  });
+
+  btnClear.addEventListener('click', () => {
+    if(!currentKey) return;
+    delete sleepData[currentKey];
+    saveData(sleepData);
+    refreshDot(currentKey);
+    closeModal();
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if(e.target === overlay) closeModal();
+  });
+
+  hoursInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter') btnSave.click();
+    if(e.key === 'Escape') closeModal();
+  });
+
+})();
+</script>
+
+</body>
+</html>
